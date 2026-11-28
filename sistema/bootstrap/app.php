@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['rol' => \App\Http\Middleware\VerificarRol::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
+        // Sprint 3: en la nube el HTTPS lo termina el proxy de la plataforma (Railway, Render...).
+        // Con TRUSTED_PROXIES=* Laravel confía en sus cabeceras y genera enlaces https.
+        if ($proxies = getenv('TRUSTED_PROXIES') ?: ($_SERVER['TRUSTED_PROXIES'] ?? null)) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -1,5 +1,8 @@
-# CI del Sprint 2: pruebas automáticas (PHPUnit), cobertura, pruebas sobre MySQL 8,
-# validación del contrato OpenAPI, la colección de Postman y, a pedido, la prueba de carga k6.
+# CI/CD de la Mesa de Partes Virtual
+# Sprint 2: pruebas automáticas (PHPUnit), cobertura, pruebas sobre MySQL 8, contrato OpenAPI y Postman.
+# Sprint 3: construcción de la imagen de producción (Docker), prueba de integración del sistema
+# desplegado con Docker Compose (Apache + PHP + MySQL) y, a pedido, la prueba de carga k6 sobre esa imagen.
+# El despliegue en Railway se hace solo: Railway vuelve a publicar cada push a main que pase estas pruebas.
 name: CI - Mesa de Partes Virtual
 
 on:
@@ -161,61 +164,79 @@ jobs:
           name: resultados-postman
           path: resultados-postman.xml
 
-  carga-k6:
-    name: Prueba de carga k6
-    if: github.event_name == 'workflow_dispatch' && inputs.carga_k6
-    needs: pruebas-y-cobertura
+  imagen-produccion:
+    name: Imagen de producción e integración (Docker Compose)
+    needs: [pruebas-y-cobertura, pruebas-mysql]
     runs-on: ubuntu-latest
     env:
-      APP_ENV: local
-      APP_DEBUG: 'false'
-      DB_CONNECTION: sqlite
-      DB_DATABASE: /tmp/carga.sqlite
-      CACHE_STORE: file
-      SESSION_DRIVER: array
-      MAIL_MAILER: array
-      API_LIMITE_GENERAL: 1000000
-      API_LIMITE_CONSULTAS: 1000000
-      API_LIMITE_VERIFICACIONES: 1000000
-      PHP_CLI_SERVER_WORKERS: 16
+      API_LIMITE_GENERAL: ${{ inputs.carga_k6 && '1000000' || '60' }}
+      API_LIMITE_CONSULTAS: ${{ inputs.carga_k6 && '1000000' || '1000' }}
+      API_LIMITE_VERIFICACIONES: ${{ inputs.carga_k6 && '1000000' || '1000' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: dom, curl, libxml, mbstring, zip, pdo, sqlite, pdo_sqlite, gd, opcache
-          ini-values: opcache.enable_cli=1
-          coverage: none
-      - run: composer install --prefer-dist --no-interaction --no-progress --optimize-autoloader
-      - name: Preparar base de datos y caché de Laravel
+
+      - name: Construir la imagen y levantar app + MySQL
+        run: docker compose up -d --build
+
+      - name: Esperar a que el sistema responda
         run: |
-          cp .env.example .env
-          # php artisan serve vuelve a leer .env: la base, la caché y los límites se escriben en el archivo
-          sed -i -E 's/^API_LIMITE_(GENERAL|CONSULTAS|VERIFICACIONES)=.*/API_LIMITE_\1=1000000/' .env
-          sed -i -E 's#^DB_CONNECTION=.*#DB_CONNECTION=sqlite#; s#^DB_DATABASE=.*#DB_DATABASE=/tmp/carga.sqlite#; s#^CACHE_STORE=.*#CACHE_STORE=file#; s#^APP_DEBUG=.*#APP_DEBUG=false#' .env
-          php artisan key:generate
-          touch /tmp/carga.sqlite
-          php artisan migrate --seed --force
-          php artisan db:seed --class=CargaK6Seeder --force
-          php artisan config:cache
-          php artisan route:cache
-      - name: Levantar el servidor
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/up > /dev/null; then echo "Sistema en línea"; exit 0; fi
+            sleep 3
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Comprobar las páginas principales
         run: |
-          nohup php artisan serve --host=127.0.0.1 --port=8000 > /tmp/servidor.log 2>&1 &
-          sleep 5
-          curl -fsS http://127.0.0.1:8000/api/v1/tipos-documento > /dev/null || { cat /tmp/servidor.log; tail -50 storage/logs/laravel.log; exit 1; }
-      - uses: grafana/setup-k6-action@v1
-      - name: Ejecutar k6
+          for ruta in / /tramite/nuevo /consulta /verificar /ingresar /api-docs /api/v1/tipos-documento; do
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$ruta")
+            echo "$ruta -> $codigo"
+            [ "$codigo" = "200" ] || exit 1
+          done
+
+      - name: Cargar el expediente de prueba
+        run: docker compose exec -T app php artisan db:seed --class=CargaK6Seeder --force
+
+      - name: Flujo de integración con Postman (navegador/API -> Apache -> Laravel -> MySQL)
         working-directory: .
-        run: k6 run -e MAX_VUS=${{ inputs.max_vus }} pruebas/k6/carga-api.js
-      - name: Publicar el resultado
+        run: |
+          npx --yes newman@6.2.1 run pruebas/postman/MesaDePartes-API-v1.postman_collection.json \
+            --env-var "baseUrl=http://127.0.0.1:8080/api/v1" \
+            --env-var "numeroExpediente=EXP-$(date +%Y)-000001" \
+            --reporters cli,junit --reporter-junit-export resultados-integracion.xml
+
+      - uses: grafana/setup-k6-action@v1
+        if: inputs.carga_k6
+
+      - name: Prueba de carga k6 sobre el servidor de producción
+        if: inputs.carga_k6
+        working-directory: .
+        run: k6 run -e BASE_URL=http://127.0.0.1:8080 -e MAX_VUS=${{ inputs.max_vus }} pruebas/k6/carga-api.js
+
+      - name: Publicar resultados
         if: always()
         working-directory: .
-        run: cat resultados-k6.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: |
+          {
+            echo '## Sistema desplegado con Docker Compose'
+            echo
+            echo '```'
+            docker compose -f sistema/docker-compose.yml ps
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat resultados-k6.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: resultados-k6
+          name: resultados-produccion
           path: |
+            resultados-integracion.xml
             resultados-k6.md
             resultados-k6.json
+          if-no-files-found: ignore
+
+      - name: Apagar
+        if: always()
+        run: docker compose down -v

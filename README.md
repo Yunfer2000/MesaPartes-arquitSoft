@@ -20,7 +20,7 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 | Estilo arquitectónico | Monolito en capas |
 | Patrones | MVC + capa de servicios (Service Layer), Policy, Active Record |
 | Tecnología | PHP 8.4+, Laravel 13, vistas Blade, API REST v1 (JSON), MySQL 8 |
-| Despliegue | Hosting institucional; portal público en el dominio y personal en un subdominio |
+| Despliegue | Contenedor Docker (Apache + PHP 8.4) con MySQL 8 en Railway y despliegue continuo desde GitHub; destino final: hosting institucional |
 
 ## 3. Documentación del proyecto por sprint
 
@@ -28,7 +28,7 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 |---|---|---|
 | Sprint 1 | Análisis del sistema, arquitectura de software, diseño y modelo C4 | Terminado |
 | Sprint 2 | Implementación de la arquitectura, API REST con OpenAPI, pruebas automáticas y validación de atributos de calidad | Terminado |
-| Sprint 3 | Despliegue del sistema | Pendiente |
+| Sprint 3 | Despliegue del sistema en un entorno de producción | En desarrollo |
 
 ## Sprint 1: Análisis y arquitectura
 
@@ -74,6 +74,15 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 - [Pruebas automáticas e integración continua](docs/05-sprint-02-implementacion/06-pruebas-automaticas-y-ci.md)
 - [Validación de atributos de calidad](docs/05-sprint-02-implementacion/07-validacion-atributos-calidad.md)
 
+## Sprint 3: Despliegue en producción
+
+- [Índice del Sprint 3, URL pública y entregables](docs/06-sprint-03-despliegue/README.md)
+- [Plataforma de despliegue y componentes](docs/06-sprint-03-despliegue/01-plataforma-y-componentes.md)
+- [Arquitectura desplegada y diagramas C4](docs/06-sprint-03-despliegue/02-arquitectura-desplegada-c4.md)
+- [Configuración](docs/06-sprint-03-despliegue/03-configuracion.md)
+- [Procedimiento de integración y despliegue](docs/06-sprint-03-despliegue/04-integracion-y-despliegue.md)
+- [Evidencias](docs/06-sprint-03-despliegue/05-evidencias.md)
+
 | Carpeta | Contenido |
 |---|---|
 | [`sistema/`](sistema) | Código fuente completo del sistema (Laravel 13) |
@@ -82,8 +91,11 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 | [`sistema/tests/`](sistema/tests) | 165 pruebas automáticas (PHPUnit) |
 | [`pruebas/postman/`](pruebas/postman) | Colección de Postman |
 | [`pruebas/k6/`](pruebas/k6) | Prueba de carga hasta 2,000 usuarios virtuales |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Integración continua: pruebas, cobertura, MySQL, OpenAPI, Postman y k6 |
+| [`sistema/Dockerfile`](sistema/Dockerfile) y [`sistema/docker/`](sistema/docker) | Imagen de producción: Apache + PHP 8.4 con OPcache y script de arranque |
+| [`sistema/docker-compose.yml`](sistema/docker-compose.yml) | Instalación completa (aplicación + MySQL 8) con `docker compose up -d --build` |
+| [`sistema/railway.json`](sistema/railway.json) | Configuración del despliegue en Railway |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Integración continua: pruebas, cobertura, MySQL, OpenAPI, Postman, imagen de producción y k6 |
 
 ## 4. Estado del proyecto
 
-El sistema está construido, tiene una API REST v1 documentada con OpenAPI y 165 pruebas automáticas que corren en GitHub Actions en cada cambio. Las mejoras futuras evaluadas son: organización en monolito modular, Clean Architecture y firma digital con certificado (Firma Perú).
+El sistema está construido, tiene una API REST v1 documentada con OpenAPI y 165 pruebas automáticas que corren en GitHub Actions en cada cambio. Se ejecuta como contenedor Docker de producción, publicado en Railway con despliegue continuo desde GitHub, y se puede instalar en cualquier PC con Docker Compose. Las mejoras futuras evaluadas son: organización en monolito modular, Clean Architecture y firma digital con certificado (Firma Perú).

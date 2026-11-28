@@ -29,6 +29,12 @@ return [
     'env' => env('APP_ENV', 'production'),
 
     /*
+    | Sprint 3: crear los usuarios de demostración (contraseña "password") también en un
+    | despliegue de prueba en la nube. Nunca activarlo en el servidor real de la institución.
+    */
+    'demo_usuarios' => (bool) env('DEMO_USUARIOS', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
