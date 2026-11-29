@@ -9,6 +9,7 @@
 | Base de datos | Migraciones y catálogos aplicados en TiDB Cloud por conexión TLS |
 | Portal público | ![Portal público](capturas/portal-publico.png) |
 | Inicio de sesión del personal en `/ingresar` | ![Panel del administrador](capturas/panel-admin.png) |
+| Consulta de un trámite por N° de expediente y DNI | ![Consulta de trámite](capturas/consulta-tramite.png) |
 | Swagger en `/api-docs` | ![Swagger](capturas/swagger.png) |
 | Panel de Render con el despliegue | ![Render](capturas/render-despliegue.png) |
 | Panel de TiDB Cloud con la base | ![TiDB Cloud](capturas/tidb-base.png) |
