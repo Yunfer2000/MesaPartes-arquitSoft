@@ -2,7 +2,7 @@
 # Sprint 2: pruebas automáticas (PHPUnit), cobertura, pruebas sobre MySQL 8, contrato OpenAPI y Postman.
 # Sprint 3: construcción de la imagen de producción (Docker), prueba de integración del sistema
 # desplegado con Docker Compose (Apache + PHP + MySQL) y, a pedido, la prueba de carga k6 sobre esa imagen.
-# El despliegue en Railway se hace solo: Railway vuelve a publicar cada push a main que pase estas pruebas.
+# El despliegue en Render se hace solo: Render vuelve a publicar cada push a main que pase estas pruebas.
 name: CI - Mesa de Partes Virtual
 
 on:

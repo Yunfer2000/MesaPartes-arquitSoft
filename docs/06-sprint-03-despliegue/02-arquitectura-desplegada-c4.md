@@ -8,8 +8,8 @@ La arquitectura no cambia respecto del Sprint 1 y del Sprint 2: es un **monolito
 |---|---|---|
 | Presentación | `app/Http` (controladores, middleware, requests, resources) y `resources/views` | Atiende las peticiones que Apache entrega a `public/index.php` |
 | Negocio | `app/Services`, `app/Policies` | Reglas de los casos de uso (registrar, recepcionar, derivar, atender, verificar) |
-| Datos | `app/Models` (Eloquent) | Lee y escribe en el servicio MySQL de Railway por la red privada |
-| Infraestructura | `Dockerfile`, `docker/`, `railway.json`, `docker-compose.yml` | Empaqueta, configura y arranca el sistema |
+| Datos | `app/Models` (Eloquent) | Lee y escribe en la base TiDB Cloud (compatible con MySQL 8) por una conexión TLS |
+| Infraestructura | `Dockerfile`, `docker/`, `docker-compose.yml` | Empaqueta, configura y arranca el sistema |
 
 ## 2. C4 Nivel 1: Contexto (sin cambios)
 
@@ -23,18 +23,20 @@ flowchart TB
     PER["Personal del instituto<br/><i>Persona · con cuenta y rol</i>"]
     CLI["Cliente de la API<br/><i>Postman, k6 u otro sistema</i>"]
 
-    subgraph RW[Railway · proyecto Mesa de Partes Virtual]
-        EDGE["Proxy de Railway<br/><i>HTTPS · certificado automático</i><br/>DOMINIO.up.railway.app"]
+    subgraph RD[Render · región Oregon]
+        EDGE["Proxy de Render<br/><i>HTTPS · certificado automático</i><br/>mesa-partes-virtual.onrender.com"]
         APP["Aplicación web<br/><i>Contenedor Docker · Apache 2.4 + PHP 8.4 + Laravel 13</i><br/>Portal público, portal del personal,<br/>API REST v1, Swagger, PDF y QR"]
-        DB[("Base de datos<br/><i>Servicio MySQL 8</i><br/>expedientes, usuarios, sesiones,<br/>caché y tokens")]
-        VOL[("Volumen persistente<br/><i>/var/www/html/storage/app</i><br/>PDF, ZIP e imágenes")]
+        VOL[("Archivos<br/><i>storage/app del contenedor</i><br/>PDF, ZIP e imágenes")]
+    end
+    subgraph TD[TiDB Cloud · AWS us-east-1]
+        DB[("Base de datos<br/><i>TiDB Starter · compatible con MySQL 8</i><br/>expedientes, usuarios, sesiones,<br/>caché y tokens")]
     end
 
     PUB -- "Usa · HTTPS 443" --> EDGE
     PER -- "Usa · HTTPS 443 · /ingresar" --> EDGE
     CLI -- "JSON · HTTPS 443 · /api/v1" --> EDGE
     EDGE -- "HTTP · puerto PORT<br/>X-Forwarded-Proto" --> APP
-    APP -- "PDO MySQL · red privada<br/>mysql.railway.internal:3306" --> DB
+    APP -- "PDO MySQL sobre TLS<br/>gateway01...tidbcloud.com:4000" --> DB
     APP -- "Lee y escribe archivos" --> VOL
 ```
 
@@ -51,15 +53,14 @@ flowchart LR
         CI["GitHub Actions<br/><i>ci.yml</i><br/>PHPUnit · MySQL · OpenAPI ·<br/>Postman · imagen Docker"]
     end
 
-    subgraph RW[Railway · región EE. UU.]
+    subgraph RD[Render · Oregon]
         BUILD["Constructor<br/><i>docker build · sistema/Dockerfile</i>"]
-        subgraph NODO1[Servicio mesa-partes]
+        subgraph NODO1[Web Service mesa-partes-virtual]
             CONT["Contenedor<br/>php:8.4-apache<br/>iniciar → migrate → apache2"]
         end
-        subgraph NODO2[Servicio MySQL]
-            MYSQL[("mysql:8")]
-        end
-        VOL[("Volumen<br/>storage/app")]
+    end
+    subgraph TD[TiDB Cloud · AWS us-east-1]
+        MYSQL[("TiDB Starter<br/>compatible con MySQL 8")]
     end
 
     NAV["Navegador<br/><i>PC o celular</i>"]
@@ -68,8 +69,7 @@ flowchart LR
     REPO -- "dispara" --> CI
     REPO -- "webhook al terminar CI" --> BUILD
     BUILD -- "imagen nueva" --> CONT
-    CONT -- "3306 · red privada" --> MYSQL
-    CONT --- VOL
+    CONT -- "4000 · TLS" --> MYSQL
     NAV -- "HTTPS" --> CONT
 ```
 
@@ -100,12 +100,12 @@ Ejemplo del caso de uso **Consultar expediente** desde la API, tal como se ejecu
 sequenceDiagram
     autonumber
     participant C as Cliente (Postman o navegador)
-    participant P as Proxy HTTPS de Railway
+    participant P as Proxy HTTPS de Render
     participant A as Apache + PHP (contenedor)
     participant L as Laravel (rutas, middleware, servicio)
-    participant M as MySQL 8
+    participant M as TiDB Cloud (MySQL 8)
 
-    C->>P: POST https://DOMINIO.up.railway.app/api/v1/consultas {numero, numero_documento}
+    C->>P: POST https://mesa-partes-virtual.onrender.com/api/v1/consultas {numero, numero_documento}
     P->>A: HTTP al puerto PORT con X-Forwarded-Proto: https
     A->>L: public/index.php
     L->>L: TrustProxies, límite de peticiones, validación (FormRequest)
@@ -123,7 +123,7 @@ sequenceDiagram
 | D1 | Imagen Docker con Apache en lugar de `php artisan serve` | Servidor de producción con varios procesos y OPcache |
 | D2 | Construcción en dos etapas | La imagen final no lleva Composer ni dependencias de desarrollo |
 | D3 | Migraciones al arrancar el contenedor | Cada versión publicada deja la base al día sin pasos manuales |
-| D4 | Configuración solo por variables de entorno | El mismo contenedor sirve para Railway, Docker Compose y el hosting institucional; no se suben secretos al repositorio |
+| D4 | Configuración solo por variables de entorno | El mismo contenedor sirve para Render, Docker Compose y el hosting institucional; no se suben secretos al repositorio |
 | D5 | Confiar en el proxy de la plataforma (`TRUSTED_PROXIES`) | Laravel genera enlaces `https://` correctos detrás del proxy |
-| D6 | Volumen para `storage/app` | Los adjuntos no se pierden al publicar una versión nueva |
-| D7 | Portal del personal en `/ingresar` del mismo dominio (`APP_STAFF_DOMAIN` vacío) | El dominio de Railway no tiene subdominio propio; en el hosting institucional se activa el subdominio |
+| D6 | Conexión cifrada a la base (`MYSQL_ATTR_SSL_CA`) | La base está en otro proveedor; los datos viajan por TLS validando el certificado |
+| D7 | Portal del personal en `/ingresar` del mismo dominio (`APP_STAFF_DOMAIN` sin definir) | El dominio de Render no tiene subdominio propio; en el hosting institucional se activa el subdominio |

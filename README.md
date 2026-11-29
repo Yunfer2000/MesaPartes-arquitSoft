@@ -20,7 +20,7 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 | Estilo arquitectónico | Monolito en capas |
 | Patrones | MVC + capa de servicios (Service Layer), Policy, Active Record |
 | Tecnología | PHP 8.4+, Laravel 13, vistas Blade, API REST v1 (JSON), MySQL 8 |
-| Despliegue | Contenedor Docker (Apache + PHP 8.4) con MySQL 8 en Railway y despliegue continuo desde GitHub; destino final: hosting institucional |
+| Despliegue | Contenedor Docker (Apache + PHP 8.4) en Render y base compatible con MySQL 8 en TiDB Cloud, con despliegue continuo desde GitHub: https://mesa-partes-virtual.onrender.com |
 
 ## 3. Documentación del proyecto por sprint
 
@@ -28,7 +28,7 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 |---|---|---|
 | Sprint 1 | Análisis del sistema, arquitectura de software, diseño y modelo C4 | Terminado |
 | Sprint 2 | Implementación de la arquitectura, API REST con OpenAPI, pruebas automáticas y validación de atributos de calidad | Terminado |
-| Sprint 3 | Despliegue del sistema en un entorno de producción | En desarrollo |
+| Sprint 3 | Despliegue del sistema en un entorno de producción | Terminado |
 
 ## Sprint 1: Análisis y arquitectura
 
@@ -93,9 +93,9 @@ Documentación de la arquitectura y código fuente del sistema **Mesa de Partes 
 | [`pruebas/k6/`](pruebas/k6) | Prueba de carga hasta 2,000 usuarios virtuales |
 | [`sistema/Dockerfile`](sistema/Dockerfile) y [`sistema/docker/`](sistema/docker) | Imagen de producción: Apache + PHP 8.4 con OPcache y script de arranque |
 | [`sistema/docker-compose.yml`](sistema/docker-compose.yml) | Instalación completa (aplicación + MySQL 8) con `docker compose up -d --build` |
-| [`sistema/railway.json`](sistema/railway.json) | Configuración del despliegue en Railway |
+| [`sistema/railway.json`](sistema/railway.json) | Configuración alternativa para publicar en Railway |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Integración continua: pruebas, cobertura, MySQL, OpenAPI, Postman, imagen de producción y k6 |
 
 ## 4. Estado del proyecto
 
-El sistema está construido, tiene una API REST v1 documentada con OpenAPI y 165 pruebas automáticas que corren en GitHub Actions en cada cambio. Se ejecuta como contenedor Docker de producción, publicado en Railway con despliegue continuo desde GitHub, y se puede instalar en cualquier PC con Docker Compose. Las mejoras futuras evaluadas son: organización en monolito modular, Clean Architecture y firma digital con certificado (Firma Perú).
+El sistema está construido, tiene una API REST v1 documentada con OpenAPI y 165 pruebas automáticas que corren en GitHub Actions en cada cambio. Se ejecuta como contenedor Docker de producción, publicado en Render (https://mesa-partes-virtual.onrender.com) con la base en TiDB Cloud y despliegue continuo desde GitHub, y se puede instalar en cualquier PC con Docker Compose. Las mejoras futuras evaluadas son: organización en monolito modular, Clean Architecture y firma digital con certificado (Firma Perú).
